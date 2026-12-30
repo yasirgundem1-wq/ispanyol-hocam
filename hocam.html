@@ -74,18 +74,19 @@ async function send(text){
 text=text.trim();if(!text||busy)return;
 busy=true;$("go").disabled=true;$("t").value="";
 bubble(text,true);const out=bubble("Düşünüyorum…");
-const mine=++turn;
+const mine=++turn;let got=false;
+setTimeout(()=>{if(mine===turn&&!got){turn++;busy=false;$("go").disabled=false;$("t").value=text;out.textContent="40 saniyede cevap gelmedi. Tekrar dene.\n\nHata: zaman aşımı"}},40000);
 try{
-const model=getGenerativeModel(ai,{model:"gemini-3.8-flash",systemInstruction:rules()});
+const model=getGenerativeModel(ai,{model:"gemini-3.5-flash-lite",systemInstruction:rules()});
 const past=[{role:"user",content:"Merhaba"},{role:"assistant",content:HELLO},...hist.slice(-20)];
 const chat=model.startChat({history:past.map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.content}]}))});
 const r=await chat.sendMessageStream(text);
 let full="";
-for await(const c of r.stream){if(mine!==turn)return;full+=c.text();out.textContent=full;$("log").scrollTop=1e9}
+for await(const c of r.stream){if(mine!==turn)return;full+=c.text();got=true;out.textContent=full;$("log").scrollTop=1e9}
 if(mine!==turn)return;
 if(!full)throw new Error("Boş cevap");
 hist.push({role:"user",content:text},{role:"assistant",content:full});save();
-}catch(e){
+}catch(e){got=true;
 if(mine===turn){console.error(e);out.textContent="Cevap alınamadı. Tekrar dene.\n\nHata: "+e.message;$("t").value=text}
 }
 if(mine===turn){busy=false;$("go").disabled=false}
